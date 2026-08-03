@@ -29,10 +29,11 @@
    <div class="ds-title-panel">
     <div class="ds-title">Sensor Temp</div>
     <div class="ds-title">Target Temp</div>
-    <div class="ds-title">Heat Rate</div>
+    <div class="ds-title">Heat Rate (Deg/Hr)</div>
     <div class="ds-title">Cost</div>
-    <div class="ds-title ds-state pull-right" style="border-left: 1px solid #ccc;">Status</div>
-   </div>
+    <div class="ds-title" style="width: 200px;">Countdown</div>	
+<div class="ds-title ds-state pull-right" style="border-left: 1px solid #ccc; width: 210px; padding: 0; overflow: hidden; box-sizing: border-box;"><span style="display:inline-block; width:41px; font-size:9px; overflow:hidden; white-space:nowrap;">Heat</span><span style="display:inline-block; width:41px; font-size:9px; overflow:hidden; white-space:nowrap;">Cool</span><span style="display:inline-block; width:41px; font-size:9px; overflow:hidden; white-space:nowrap;">Air</span><span style="display:inline-block; width:41px; font-size:9px; overflow:hidden; white-space:nowrap;">Haz</span><span style="display:inline-block; width:42px; font-size:9px; overflow:hidden; white-space:nowrap;">Door</span></div>
+  </div>
    <div class="clearfix"></div>
    <div class="ds-panel">
     <div class="display ds-num"><span id="act_temp">25</span><span class="ds-unit" id="act_temp_scale" >&deg;C</span></div>
@@ -40,7 +41,7 @@
     <div class="display ds-num ds-heat-rate"><span id="heat_rate">---</span><span class="ds-unit" id="heat_rate_temp_scale">&deg;C</span></div>
     <div class="display ds-num ds-cost"><span id="cost">0.00</span><span class="ds-unit" id="cost"></span></div>
     <div class="display ds-num ds-text" id="state"></div>
-    <div class="display pull-right ds-state" style="padding-right:0"><span class="ds-led" id="heat">&#92;</span><span class="ds-led" id="cool">&#108;</span><span class="ds-led" id="air">&#91;</span><span class="ds-led" id="hazard">&#73;</span><span class="ds-led" id="door">&#9832;</span></div>
+    <div class="display pull-right ds-state" style="padding-right:0"><span class="ds-led" id="heat" title="Heat">&#92;</span><span class="ds-led" id="cool" title="Cool">&#108;</span><span class="ds-led" id="air" title="Air">&#91;</span><span class="ds-led" id="hazard" title="Hazard">&#73;</span><span class="ds-led" id="door" title="Door">&#9832;</span></div>
    </div>
    <div class="clearfix"></div>
    <div>
@@ -88,7 +89,15 @@
     </div>
    </div>
    <div class="panel-body">
-    <div id="graph_container" class="graph"></div>
+<div id="graph_wrapper" style="position: relative; padding-left: 35px;">
+     <div id="graph_container" class="graph"></div>
+     <div style="text-align: center; color: rgba(216,211,197,0.85); font-family: Digi; margin-top: 5px;">
+      Time (Hours)
+     </div>
+     <div style="position: absolute; left: -5px; top: 75%; transform: rotate(-90deg) translateX(50%); transform-origin: left center; color: rgba(216,211,197,0.85); font-family: Digi; white-space: nowrap;">
+      Temperature (Degrees F)
+     </div>
+    </div>
    </div>
    <div id="profile_table" class="panel-footer" style="display:none;"></div>
   </div>

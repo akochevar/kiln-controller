@@ -442,12 +442,21 @@ function getOptions()
 	  color: 'rgba(216, 211, 197, 0.55)',
       borderWidth: 1,
       labelMargin: 10,
-      mouseActiveRadius: 50
+      mouseActiveRadius: 50,
+      markings: function(axes)
+  {
+    if (graph.live && graph.live.data && graph.live.data.length > 0)
+    {
+      var nowX = graph.live.data[graph.live.data.length - 1][0];
+      return [{ xaxis: { from: nowX, to: nowX }, color: "rgba(255, 107, 53, 0.8)", lineWidth: 2 }];
+    }
+    return [];
+  }
 	},
 
     legend:
     {
-      show: false
+      show: true
     }
   }
 
