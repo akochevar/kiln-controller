@@ -12,6 +12,28 @@ import statistics
 
 log = logging.getLogger(__name__)
 
+def get_board_temperature():
+    '''Return the computer CPU temperature in Celsius, or None if unavailable.'''
+    if getattr(config, 'simulate', False):
+        return float(getattr(config, 'simulated_board_temperature_c', 69))
+
+    temperature_file = getattr(
+        config,
+        'board_temperature_file',
+        '/sys/class/thermal/thermal_zone0/temp'
+    )
+    try:
+        with open(temperature_file, 'r') as sensor:
+            temperature = float(sensor.read().strip())
+        # Raspberry Pi thermal sysfs reports millidegrees Celsius.
+        if temperature > 1000:
+            temperature /= 1000.0
+        if temperature < -40 or temperature > 150:
+            return None
+        return round(temperature, 1)
+    except (OSError, TypeError, ValueError):
+        return None
+
 class DupFilter(object):
     def __init__(self):
         self.msgs = set()
@@ -398,6 +420,18 @@ class Oven(threading.Thread):
         self.reset()
         self.save_automatic_restart_state()
 
+    def pause_run(self):
+        '''Freeze schedule progress and hold the current target temperature.'''
+        if self.state == "RUNNING":
+            self.state = "PAUSED"
+            log.info("Schedule paused; holding target at %.1f" % self.target)
+
+    def resume_run(self):
+        '''Continue a schedule from its frozen runtime and target.'''
+        if self.state == "PAUSED":
+            self.state = "RUNNING"
+            log.info("Schedule resumed")
+
     def get_start_time(self):
         return datetime.datetime.now() - datetime.timedelta(milliseconds = self.runtime * 1000)
 
@@ -483,6 +517,10 @@ class Oven(threading.Thread):
             'profile': self.profile.name if self.profile else None,
             'pidstats': self.pid.pidstats,
             'catching_up': self.catching_up,
+            'board_temperature': get_board_temperature(),
+            'board_temperature_warning': getattr(
+                config, 'board_temperature_warning_c', 80
+            ),
         }
         return state
 
@@ -552,6 +590,7 @@ class Oven(threading.Thread):
                 time.sleep(1)
                 continue
             if self.state == "PAUSED":
+                self.update_cost()
                 self.start_time = self.get_start_time()
                 self.update_runtime()
                 self.update_target_temp()

@@ -90,11 +90,11 @@ def handle_api():
 
     if bottle.request.json['cmd'] == 'pause':
         log.info("api pause command received")
-        oven.state = 'PAUSED'
+        oven.pause_run()
 
     if bottle.request.json['cmd'] == 'resume':
         log.info("api resume command received")
-        oven.state = 'RUNNING'
+        oven.resume_run()
 
     if bottle.request.json['cmd'] == 'stop':
         log.info("api stop command received")
@@ -175,6 +175,12 @@ def handle_control():
                 elif msgdict.get("cmd") == "STOP":
                     log.info("Stop command received")
                     oven.abort_run()
+                elif msgdict.get("cmd") == "PAUSE":
+                    log.info("Pause command received")
+                    oven.pause_run()
+                elif msgdict.get("cmd") == "RESUME":
+                    log.info("Resume command received")
+                    oven.resume_run()
             time.sleep(1)
         except WebSocketError as e:
             log.error(e)

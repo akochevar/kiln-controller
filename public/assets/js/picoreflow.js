@@ -13,6 +13,7 @@ var time_scale_long = "Seconds";
 var temp_scale_display = "C";
 var kwh_rate = 0.26;
 var currency_type = "EUR";
+var graphViewport = null;
 
 var protocol = 'ws:';
 if (window.location.protocol == 'https:') {
@@ -245,6 +246,16 @@ function abortTask()
     ws_control.send(JSON.stringify(cmd));
 }
 
+function pauseTask()
+{
+    ws_control.send(JSON.stringify({"cmd": "PAUSE"}));
+}
+
+function resumeTask()
+{
+    ws_control.send(JSON.stringify({"cmd": "RESUME"}));
+}
+
 function enterNewMode()
 {
     state="EDIT"
@@ -380,6 +391,168 @@ function get_tick_size() {
 return 3600;
 }
 
+function zoomPlot(factor)
+{
+    if (!graph.plot) return;
+
+    var axes = graph.plot.getAxes();
+    var xCenter = (axes.xaxis.min + axes.xaxis.max) / 2;
+    var yCenter = (axes.yaxis.min + axes.yaxis.max) / 2;
+    var xHalfRange = (axes.xaxis.max - axes.xaxis.min) * factor / 2;
+    var yHalfRange = (axes.yaxis.max - axes.yaxis.min) * factor / 2;
+
+    graphViewport = {
+        xmin: Math.max(0, xCenter - xHalfRange),
+        xmax: xCenter + xHalfRange,
+        ymin: Math.max(0, yCenter - yHalfRange),
+        ymax: yCenter + yHalfRange
+    };
+    graph.plot = $.plot("#graph_container", [ graph.profile, graph.live ], getOptions());
+}
+
+function constrainGraphViewport()
+{
+    // Time and the displayed temperature scale both begin at zero. Preserve
+    // the viewport size when a pan reaches either lower boundary.
+    if (graphViewport.xmin < 0) {
+        graphViewport.xmax -= graphViewport.xmin;
+        graphViewport.xmin = 0;
+    }
+    if (graphViewport.ymin < 0) {
+        graphViewport.ymax -= graphViewport.ymin;
+        graphViewport.ymin = 0;
+    }
+}
+
+function panPlotByPixels(deltaX, deltaY)
+{
+    if (!graph.plot) return;
+
+    var axes = graph.plot.getAxes();
+    var xRange = axes.xaxis.max - axes.xaxis.min;
+    var yRange = axes.yaxis.max - axes.yaxis.min;
+    var xShift = -deltaX / graph.plot.width() * xRange;
+    var yShift = deltaY / graph.plot.height() * yRange;
+
+    graphViewport = {
+        xmin: axes.xaxis.min + xShift,
+        xmax: axes.xaxis.max + xShift,
+        ymin: axes.yaxis.min + yShift,
+        ymax: axes.yaxis.max + yShift
+    };
+    constrainGraphViewport();
+
+    graph.plot = $.plot("#graph_container", [ graph.profile, graph.live ], getOptions());
+}
+
+function zoomPlotAt(factor, pageX, pageY)
+{
+    if (!graph.plot) return;
+
+    var axes = graph.plot.getAxes();
+    var offset = $('#graph_container').offset();
+    var plotOffset = graph.plot.getPlotOffset();
+    var plotX = Math.max(0, Math.min(graph.plot.width(), pageX - offset.left - plotOffset.left));
+    var plotY = Math.max(0, Math.min(graph.plot.height(), pageY - offset.top - plotOffset.top));
+    var xCenter = axes.xaxis.c2p(plotX);
+    var yCenter = axes.yaxis.c2p(plotY);
+
+    graphViewport = {
+        xmin: xCenter - (xCenter - axes.xaxis.min) * factor,
+        xmax: xCenter + (axes.xaxis.max - xCenter) * factor,
+        ymin: yCenter - (yCenter - axes.yaxis.min) * factor,
+        ymax: yCenter + (axes.yaxis.max - yCenter) * factor
+    };
+    constrainGraphViewport();
+
+    graph.plot = $.plot("#graph_container", [ graph.profile, graph.live ], getOptions());
+}
+
+function setupGraphNavigation()
+{
+    var container = $('#graph_container');
+    var dragging = false;
+    var lastX = 0;
+    var lastY = 0;
+    var touchMode = null;
+    var lastPinchDistance = 0;
+
+    container.on('mousedown', function(event) {
+        if (event.which !== 1 || state === 'EDIT') return;
+        dragging = true;
+        lastX = event.pageX;
+        lastY = event.pageY;
+        container.addClass('graph-panning');
+        event.preventDefault();
+    });
+
+    $(document).on('mousemove.graph-navigation', function(event) {
+        if (!dragging) return;
+        panPlotByPixels(event.pageX - lastX, event.pageY - lastY);
+        lastX = event.pageX;
+        lastY = event.pageY;
+    }).on('mouseup.graph-navigation', function() {
+        dragging = false;
+        container.removeClass('graph-panning');
+    });
+
+    container[0].addEventListener('wheel', function(event) {
+        if (state === 'EDIT') return;
+        event.preventDefault();
+        var factor = Math.max(0.7, Math.min(1.4, Math.exp(event.deltaY * 0.0015)));
+        zoomPlotAt(factor, event.pageX, event.pageY);
+    }, { passive: false });
+
+    container[0].addEventListener('touchstart', function(event) {
+        if (state === 'EDIT') return;
+        if (event.touches.length === 1) {
+            touchMode = 'pan';
+            lastX = event.touches[0].pageX;
+            lastY = event.touches[0].pageY;
+        } else if (event.touches.length === 2) {
+            touchMode = 'pinch';
+            lastPinchDistance = Math.hypot(
+                event.touches[1].pageX - event.touches[0].pageX,
+                event.touches[1].pageY - event.touches[0].pageY
+            );
+        }
+        event.preventDefault();
+    }, { passive: false });
+
+    container[0].addEventListener('touchmove', function(event) {
+        if (state === 'EDIT' || !touchMode) return;
+        event.preventDefault();
+        if (touchMode === 'pan' && event.touches.length === 1) {
+            var touch = event.touches[0];
+            panPlotByPixels(touch.pageX - lastX, touch.pageY - lastY);
+            lastX = touch.pageX;
+            lastY = touch.pageY;
+        } else if (event.touches.length === 2) {
+            var distance = Math.hypot(
+                event.touches[1].pageX - event.touches[0].pageX,
+                event.touches[1].pageY - event.touches[0].pageY
+            );
+            if (lastPinchDistance > 0 && distance > 0) {
+                var centerX = (event.touches[0].pageX + event.touches[1].pageX) / 2;
+                var centerY = (event.touches[0].pageY + event.touches[1].pageY) / 2;
+                zoomPlotAt(lastPinchDistance / distance, centerX, centerY);
+            }
+            touchMode = 'pinch';
+            lastPinchDistance = distance;
+        }
+    }, { passive: false });
+
+    container[0].addEventListener('touchend', function(event) {
+        if (event.touches.length === 0) touchMode = null;
+    });
+}
+
+function resetPlotZoom()
+{
+    graphViewport = null;
+    graph.plot = $.plot("#graph_container", [ graph.profile, graph.live ], getOptions());
+}
+
 function getOptions()
 {
 
@@ -460,6 +633,14 @@ function getOptions()
     }
   }
 
+  if (graphViewport !== null)
+  {
+    options.xaxis.min = graphViewport.xmin;
+    options.xaxis.max = graphViewport.xmax;
+    options.yaxis.min = graphViewport.ymin;
+    options.yaxis.max = graphViewport.ymax;
+  }
+
   return options;
 
 }
@@ -468,6 +649,7 @@ function getOptions()
 
 $(document).ready(function()
 {
+    setupGraphNavigation();
 
     if(!("WebSocket" in window))
     {
@@ -537,7 +719,7 @@ $(document).ready(function()
                 state = x.state;
                 if (state!=state_last)
                 {
-                    if(state_last == "RUNNING" && state != "PAUSED" )
+                    if((state_last == "RUNNING" || state_last == "PAUSED") && state != "RUNNING" && state != "PAUSED")
                     {
 			console.log(state);
                         $('#target_temp').html('---');
@@ -555,10 +737,17 @@ $(document).ready(function()
                     }
                 }
 
-                if(state=="RUNNING")
+                if(state=="RUNNING" || state=="PAUSED")
                 {
                     $("#nav_start").hide();
                     $("#nav_stop").show();
+                    if (state=="PAUSED") {
+                        $("#nav_pause").hide();
+                        $("#nav_resume").show();
+                    } else {
+                        $("#nav_pause").show();
+                        $("#nav_resume").hide();
+                    }
 
                     graph.live.data.push([x.runtime, x.temperature]);
                     graph.plot = $.plot("#graph_container", [ graph.profile, graph.live ] , getOptions());
@@ -567,7 +756,11 @@ $(document).ready(function()
                     eta = new Date(left * 1000).toISOString().substr(11, 8);
 
                     updateProgress(parseFloat(x.runtime)/parseFloat(x.totaltime)*100);
-                    $('#state').html('<span class="glyphicon glyphicon-time" style="font-size: 22px; font-weight: normal"></span><span style="font-family: Digi; font-size: 40px;">' + eta + '</span>');
+                    if (state=="PAUSED") {
+                        $('#state').html('<p class="ds-text">HOLD</p>');
+                    } else {
+                        $('#state').html('<span class="glyphicon glyphicon-time" style="font-size: 22px; font-weight: normal"></span><span style="font-family: Digi; font-size: 40px;">' + eta + '</span>');
+                    }
                     $('#target_temp').html(parseInt(x.target));
                     $('#cost').html(x.currency_type + parseFloat(x.cost).toFixed(2));
                   
@@ -578,6 +771,8 @@ $(document).ready(function()
                 {
                     $("#nav_start").show();
                     $("#nav_stop").hide();
+                    $("#nav_pause").hide();
+                    $("#nav_resume").hide();
                     $('#state').html('<p class="ds-text">'+state+'</p>');
                 }
 
@@ -593,6 +788,24 @@ $(document).ready(function()
                 if (x.air > 0.5) { $('#air').addClass("ds-led-air-active"); } else { $('#air').removeClass("ds-led-air-active"); }
                 if (x.temperature > hazardTemp()) { $('#hazard').addClass("ds-led-hazard-active"); } else { $('#hazard').removeClass("ds-led-hazard-active"); }
                 if ((x.door == "OPEN") || (x.door == "UNKNOWN")) { $('#door').addClass("ds-led-door-open"); } else { $('#door').removeClass("ds-led-door-open"); }
+
+                var boardTemp = $('#board_temp');
+                boardTemp.removeClass('ds-led-board-temp-normal ds-led-board-temp-warm ds-led-board-temp-hot');
+                if (typeof x.board_temperature === 'number') {
+                    var boardWarning = (typeof x.board_temperature_warning === 'number') ? x.board_temperature_warning : 80;
+                    boardTemp.text(Math.round(x.board_temperature) + '\u00b0C');
+                    boardTemp.attr('title', 'Pi CPU: ' + x.board_temperature.toFixed(1) + '\u00b0C; warning at ' + boardWarning + '\u00b0C');
+                    if (x.board_temperature >= boardWarning) {
+                        boardTemp.addClass('ds-led-board-temp-hot');
+                    } else if (x.board_temperature >= boardWarning - 10) {
+                        boardTemp.addClass('ds-led-board-temp-warm');
+                    } else {
+                        boardTemp.addClass('ds-led-board-temp-normal');
+                    }
+                } else {
+                    boardTemp.text('--');
+                    boardTemp.attr('title', 'Pi CPU temperature unavailable');
+                }
 
                 state_last = state;
 

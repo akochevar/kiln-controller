@@ -14,6 +14,13 @@ log_format = '%(asctime)s %(levelname)s %(name)s: %(message)s'
 ### Server
 listening_port = 8081
 
+# Raspberry Pi CPU temperature shown in the web status panel. Linux exposes
+# this value in thousandths of a degree Celsius. The indicator turns red at
+# the warning temperature and amber when it is within 10 C of the warning.
+board_temperature_file = "/sys/class/thermal/thermal_zone0/temp"
+board_temperature_warning_c = 80
+simulated_board_temperature_c = 69
+
 ########################################################################
 # Cost Information
 #

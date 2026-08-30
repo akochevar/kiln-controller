@@ -187,6 +187,28 @@ body {
     background: radial-gradient(ellipse at center, rgba(221,221,221,1) 0%,rgba(221,221,221,0.26) 100%); /* W3C */
 }
 
+.ds-led-board-temp {
+    font-family: Arial, sans-serif;
+    font-size: 11px;
+    line-height: 40px;
+    vertical-align: top;
+}
+
+.ds-led-board-temp-normal {
+    color: #9bd16f;
+    background: radial-gradient(ellipse at center, rgba(96, 160, 55, 0.7) 0%, rgba(96, 160, 55, 0.08) 100%);
+}
+
+.ds-led-board-temp-warm {
+    color: #ffcc00;
+    background: radial-gradient(ellipse at center, rgba(242, 195, 67, 0.8) 0%, rgba(241, 218, 54, 0.12) 100%);
+}
+
+.ds-led-board-temp-hot {
+    color: #ffb0a8;
+    background: radial-gradient(ellipse at center, rgba(214, 25, 25, 0.9) 0%, rgba(214, 42, 0, 0.18) 100%);
+}
+
 .ds-trend {
     top: 0;
     text-shadow: 1px 1px 0 rgba(255, 255, 255, 0.25), -1px -1px 0 rgba(0, 0, 0, 0.4);
@@ -210,7 +232,7 @@ body {
     border: none;
     width: initial;
     text-align: center;
-    width: 210px;
+    width: 252px;
     padding: 0;
 }
 
@@ -273,6 +295,28 @@ body {
     -moz-border-radius-bottomleft: 7px;
     -moz-border-radius-bottomright: 7px;
     background: rgba(0,0,0,0.2)
+}
+
+.graph-zoom-controls {
+    position: absolute;
+    right: 8px;
+    top: 8px;
+    z-index: 10;
+    opacity: 0.85;
+}
+
+.graph-zoom-controls:hover,
+.graph-zoom-controls:focus-within {
+    opacity: 1;
+}
+
+#graph_container {
+    cursor: grab;
+    touch-action: none;
+}
+
+#graph_container.graph-panning {
+    cursor: grabbing;
 }
 
 #profile_selector {
